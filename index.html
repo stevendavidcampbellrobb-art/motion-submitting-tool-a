@@ -1,1 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Household Legislative Portal</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 650px; margin: 40px auto; padding: 0 20px; background: #f4f4f9; color: #333; }
+    .card { background: white; padding: 24px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 24px; }
+    h2 { margin-top: 0; color: #1b5e20; }
+    label { display: block; margin-top: 12px; font-weight: 600; font-size: 14px; }
+    input, textarea, select, button { width: 100%; padding: 10px; margin-top: 6px; margin-bottom: 16px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 14px; }
+    button { background: #2e7d32; color: white; border: none; font-weight: bold; cursor: pointer; transition: background 0.2s; }
+    button:hover { background: #1b5e20; }
+    #responseMsg { font-weight: 600; margin-top: 10px; }
+    .motion-item { background: #f9f9fb; padding: 12px; border-left: 4px solid #2e7d32; margin-bottom: 10px; border-radius: 0 4px 4px 0; font-size: 14px; }
+    .motion-meta { font-size: 12px; color: #666; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
 
+  <div class="card">
+    <h2>Submit Motion or Amendment</h2>
+    <form id="motionForm">
+      <label for="proposalId">Proposal ID / Ref</label>
+      <input type="text" id="proposalId" placeholder="e.g., W-01" required>
+
+      <label for="author">Author / Faction</label>
+      <input type="text" id="author" placeholder="e.g., Kitchen Management Bloc" required>
+
+      <label for="type">Submission Type</label>
+      <select id="type">
+        <option value="Standalone">Standalone Proposal</option>
+        <option value="Amendment">Amendment Request</option>
+      </select>
+
+      <label for="content">Motion Content</label>
+      <textarea id="content" rows="4" placeholder="Enter full text of the proposal..." required></textarea>
+
+      <button type="submit">Transmit to Cloud Queue</button>
+    </form>
+    <p id="responseMsg"></p>
+  </div>
+
+  <div class="card">
+    <h2>Live Motion Registry</h2>
+    <button type="button" onclick="loadMotions()" style="background: #455a64; margin-bottom: 16px;">Refresh Registry</button>
+    <div id="motionList">Loading submissions...</div>
+  </div>
+
+  <script>
+    const WEB_APP_URL =https://script.google.com/macros/s/AKfycbyrJFN1yxaj8NtlAD1CapD6dBg-CEiRGogck1Eyk4WOYVqGZY_CKXHbZRsrGPQ05TdM/exec
+
+    // Handle Form Submission
+    document.getElementById('motionForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('responseMsg');
+      msg.style.color = "#333";
+      msg.textContent = "Transmitting to Google infrastructure...";
+
+      const payload = {
+        proposalId: document.getElementById('proposalId').value,
+        author: document.getElementById('author').value,
+        type: document.getElementById('type').value,
+        content: document.getElementById('content').value
+      };
+
+      try {
+        const response = await fetch(WEB_APP_URL, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        if(result.status === "SUCCESS") {
+          msg.style.color = "green";
+          msg.textContent = "Success: " + result.message;
+          document.getElementById('motionForm').reset();
+          loadMotions(); // Refresh list
+        } else {
+          msg.style.color = "red";
+          msg.textContent = "Rejected: " + (result.reason || result.error);
+        }
+      } catch (err) {
+        msg.style.color = "red";
+        msg.textContent = "Network error: " + err;
+      }
+    });
+
+    // Load Existing Motions from Google Sheet
+    async function loadMotions() {
+      const listContainer = document.getElementById('motionList');
+      listContainer.innerHTML = "Fetching registry...";
+      try {
+        const response = await fetch(WEB_APP_URL);
+        const data = await response.json();
+        
+        if (data.length === 0) {
+          listContainer.innerHTML = "<p>No motions logged yet.</p>";
+          return;
+        }
+
+        listContainer.innerHTML = "";
+        data.reverse().forEach(item => {
+          const div = document.createElement('div');
+          div.className = "motion-item";
+          div.innerHTML = `
+            <div class="motion-meta"><strong>${item.proposalId}</strong> | ${item.author} (${item.type}) | <em>${item.status}</em></div>
+            <div>${item.content}</div>
+          `;
+          listContainer.appendChild(div);
+        });
+      } catch (err) {
+        listContainer.innerHTML = "<p style='color:red;'>Failed to load registry data.</p>";
+      }
+    }
+
+    // Load motions on initial page load
+    loadMotions();
+  </script>
+</body>
+</html>
